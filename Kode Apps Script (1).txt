@@ -1,0 +1,28 @@
+// Tempel di Google Sheets: Ekstensi > Apps Script
+const NAMA_TAB = 'Pendaftar';
+const HARGA = { 'Dari Nol': 99000, 'Pemula': 179000, 'Mahir': 790000 };
+
+function doPost(e) {
+  const d = (e && e.parameter) || {};
+  if (!HARGA[d.paket] || !d.nama) return ContentService.createTextOutput('ditolak');
+
+  const kunci = LockService.getScriptLock();
+  kunci.waitLock(20000);
+  try {
+    const file = SpreadsheetApp.getActiveSpreadsheet();
+    let tab = file.getSheetByName(NAMA_TAB);
+    if (!tab) {
+      tab = file.insertSheet(NAMA_TAB);
+      tab.appendRow(['Waktu', 'Nama', 'WhatsApp', 'Email', 'Paket', 'Harga', 'Status Bayar']);
+      tab.getRange('A1:G1').setFontWeight('bold').setBackground('#ef4d29').setFontColor('#ffffff');
+      tab.setFrozenRows(1);
+      tab.getRange('F:F').setNumberFormat('"Rp"#,##0');
+    }
+    // tanda ' menjaga angka 0 di depan nomor WA dan mencegah isian dibaca sebagai rumus
+    const teks = v => "'" + String(v || '').slice(0, 200);
+    tab.appendRow([new Date(), teks(d.nama), teks(d.wa), teks(d.email), d.paket, HARGA[d.paket], 'Belum dicek']);
+  } finally {
+    kunci.releaseLock();
+  }
+  return ContentService.createTextOutput('ok');
+}
